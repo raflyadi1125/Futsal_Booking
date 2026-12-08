@@ -6,13 +6,13 @@ import { authRequired } from "../middleware/auth.js";
 
 const router = Router();
 
-const buatToken = (user) =>
+export const buatToken = (user) =>
   jwt.sign({ id: user.id, role: user.role }, process.env.JWT_ACCESS_SECRET, {
     expiresIn: process.env.JWT_ACCESS_EXPIRES || "7d",
   });
 
 // Data user yang aman dikirim ke frontend (tanpa password)
-const publik = (u) => ({
+export const publik = (u) => ({
   id: u.id,
   name: u.name,
   email: u.email,

@@ -17,6 +17,7 @@ import {
 import PublicLayout from "./components/layout/PublicLayout";
 
 import Login from "./auth/Login";
+import AuthCallback from "./auth/AuthCallback";
 
 import Home from "./pages/Home";
 import PublicFields from "./pages/Fields";
@@ -312,6 +313,12 @@ export default function App() {
           element={<NotFound />}
         />
       </Route>
+
+      {/* Tujuan redirect dari backend setelah login Google */}
+      <Route
+        path="/auth/callback"
+        element={<AuthCallback onLogin={handleLogin} />}
+      />
 
       {/* Login admin terpisah (tab Admin terpilih otomatis) */}
       <Route

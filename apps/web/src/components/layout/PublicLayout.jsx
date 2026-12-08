@@ -1,12 +1,18 @@
-import { Link, Outlet } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import Navbar from "./navbar/Navbar";
 
 export default function PublicLayout({ user, onLogout }) {
+  const { pathname } = useLocation();
+
+  // Navbar melayang (tidak memakai ruang). Di beranda hero sengaja berada di
+  // bawah navbar; halaman lain diberi jarak atas supaya isinya tidak tertutup.
+  const isHome = pathname === "/";
+
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       <Navbar user={user} onLogout={onLogout} />
 
-      <main className="flex-1">
+      <main className={`flex-1 ${isHome ? "" : "pt-24"}`}>
         <Outlet />
       </main>
 

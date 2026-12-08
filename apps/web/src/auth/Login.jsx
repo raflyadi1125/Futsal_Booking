@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   CalendarDays,
   Eye,
@@ -18,7 +19,18 @@ import InputField from "../components/InputField";
 import GoogleIcon from "../components/GoogleIcon";
 import CornerAccents from "../components/CornerAccents";
 
-export default function Login() {
+import { API_URL, NEXT_KEY, apiFetch } from "../utils/auth";
+
+// Props dari App.jsx:
+//   onLogin(account)  -> menyimpan sesi sesuai role (handleLogin di App.jsx)
+// Setelah onLogin, redirect otomatis dilakukan LoginRoute / route /admin/login:
+//   admin -> /admin, user -> ?next= (misalnya /booking?fieldId=2) atau "/".
+// `defaultRole` diterima agar cocok dengan route /admin/login; role akun
+// ditentukan oleh backend, bukan oleh pilihan di form.
+export default function Login({ onLogin, defaultRole }) {
+  const [searchParams] = useSearchParams();
+  const next = searchParams.get("next");
+
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -37,20 +49,42 @@ export default function Login() {
 
     try {
       setLoading(true);
-      // TODO: ganti dengan request ke API login kamu
-      // await api.post("/auth/login", { identifier, password, remember });
-      await new Promise((r) => setTimeout(r, 800));
-      console.log("Login:", { identifier, remember });
+      // Sesuaikan endpoint & bentuk response dengan backend kamu.
+      const data = await apiFetch("/auth/login", {
+        method: "POST",
+        // Backend memakai field `email`. Login dengan nomor HP belum didukung
+        // karena kolom phone di database tidak unik.
+        body: { email: identifier.trim(), password },
+      });
+
+      // Backend: { accessToken, user: { id, name, email, role } }
+      const token = data.accessToken ?? data.token;
+      if (!token || !data.user) {
+        throw new Error("Respons server tidak valid.");
+      }
+
+      // App.jsx menyimpan sesi dan merender ulang; LoginRoute lalu
+      // memindahkan user ke tujuan.
+      onLogin({ ...data.user, token });
     } catch (err) {
-      setError("Login gagal. Periksa kembali data Anda.");
+      setError(
+        err.status === 401
+          ? "Email/nomor HP atau password salah."
+          : err.message || "Login gagal. Periksa kembali data Anda."
+      );
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleLogin = () => {
-    // TODO: arahkan ke endpoint OAuth Google
-    console.log("Login dengan Google");
+    // Simpan tujuan, karena halaman akan meninggalkan SPA ke Google.
+    try {
+      if (next) sessionStorage.setItem(NEXT_KEY, next);
+    } catch {
+      /* abaikan jika storage diblokir */
+    }
+    window.location.href = `${API_URL}/auth/google`;
   };
 
   return (
