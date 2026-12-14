@@ -1,6 +1,7 @@
 
 import { useMemo, useState } from 'react';
 import { formatRupiah } from '../../data/mockData';
+import { apiFetch } from '../../utils/auth';
 
 const statusStyles = {
   'Menunggu Verifikasi': 'bg-amber-500/10 text-amber-400 ring-amber-500/20',
@@ -110,7 +111,7 @@ export default function Payments({
     });
   }, [payments, search, filterStatus]);
 
-  function updatePayment(paymentId, newStatus) {
+  async function updatePayment(paymentId, newStatus) {
     const payment = payments.find((item) => item.id === paymentId);
 
     if (!payment || payment.status !== 'Menunggu Verifikasi') return;
@@ -122,13 +123,10 @@ export default function Payments({
 
     if (!window.confirm(message)) return;
 
-    setPayments((currentPayments) =>
-      currentPayments.map((item) =>
-        item.id === paymentId
-          ? { ...item, status: newStatus }
-          : item
-      )
-    );
+    try {
+      await apiFetch(`/payments/${paymentId}/verification`, { method: "PATCH", token: JSON.parse(sessionStorage.getItem("futsal_admin") || "null")?.token, body: { status: newStatus === "Terverifikasi" ? "PAID" : "REJECTED" } });
+      setPayments((current) => current.map((item) => item.id === paymentId ? { ...item, status: newStatus } : item));
+    } catch (error) { window.alert(error.message); }
 
     setSelectedPayment(null);
   }

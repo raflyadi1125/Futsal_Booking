@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { formatRupiah } from "../data/mockData";
-import { initialFields } from "../data/mockData";
+import { apiFetch } from "../utils/auth";
+import { mapField } from "../utils/apiData";
 import SearchForm from "../components/SearchForm";
 import useInView from "../hooks/useInView";
 
@@ -161,10 +162,12 @@ function FieldItem({ field, index }) {
 }
 
 export default function Fields() {
+  const [fields, setFields] = useState([]);
+  useEffect(() => { apiFetch("/fields").then((rows) => setFields(rows.map(mapField))).catch(console.error); }, []);
   const [headerRef, headerVisible] = useInView({ threshold: 0.2 });
   const [searchRef, searchVisible] = useInView({ threshold: 0.1 });
 
-  const availableFields = initialFields.filter(
+  const availableFields = fields.filter(
     (field) => field.status === "Aktif"
   );
 

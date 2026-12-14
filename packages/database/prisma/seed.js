@@ -61,18 +61,13 @@ const bookingsData = [
 ];
 
 async function main() {
-  // Bersihkan data lama (urutan penting karena ada relasi)
-  await prisma.payment.deleteMany();
-  await prisma.booking.deleteMany();
-  await prisma.scheduleBlock.deleteMany();
-  await prisma.field.deleteMany();
-  await prisma.operatingHour.deleteMany();
-  await prisma.venue.deleteMany();
-  await prisma.user.deleteMany();
+  // Seed demo bersifat aditif; data di luar fixture ini tidak dihapus.
 
   // Admin
-  const admin = await prisma.user.create({
-    data: {
+  const admin = await prisma.user.upsert({
+    where: { email: demoAdmin.email },
+    update: { name: demoAdmin.name, role: "ADMIN", password: await bcrypt.hash(demoAdmin.password, 10) },
+    create: {
       name: demoAdmin.name,
       email: demoAdmin.email,
       password: await bcrypt.hash(demoAdmin.password, 10),
@@ -83,8 +78,10 @@ async function main() {
   // Pengguna
   const users = {};
   for (const u of demoUsers) {
-    users[u.email] = await prisma.user.create({
-      data: {
+    users[u.email] = await prisma.user.upsert({
+      where: { email: u.email },
+      update: { name: u.name, role: "USER", password: await bcrypt.hash(u.password, 10) },
+      create: {
         id: u.id,
         name: u.name,
         email: u.email,
@@ -95,13 +92,16 @@ async function main() {
   }
 
   // Venue + 4 lapangan + jam operasional
-  const venue = await prisma.venue.create({
-    data: {
+  const venue = await prisma.venue.upsert({
+    where: { id: "venue-demo-bandung" },
+    update: { name: "Arena Futsal Bandung", address: "Jl. Contoh No. 10", city: "Bandung", description: "Lapangan futsal dengan fasilitas lengkap." },
+    create: {
+      id: "venue-demo-bandung",
       name: "Arena Futsal Bandung",
       address: "Jl. Contoh No. 10",
       city: "Bandung",
       description: "Lapangan futsal dengan fasilitas lengkap.",
-      fields: { create: fieldsData },
+      fields: { create: fieldsData.map((f) => ({ ...f, id: `field-demo-${f.name.toLowerCase().replaceAll(" ", "-")}`, capacity: 10, facilities: "Toilet, Parkir, Mushola", openingTime: f.name === "Lapangan C" ? "09:00" : "08:00", closingTime: f.name === "Lapangan C" ? "22:00" : "23:00" })) },
       operatingHours: {
         create: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
           dayOfWeek: day,
@@ -113,7 +113,14 @@ async function main() {
     include: { fields: true },
   });
 
-  const fieldByName = Object.fromEntries(venue.fields.map((f) => [f.name, f]));
+  const fieldByName = {};
+  for (const f of fieldsData) {
+    fieldByName[f.name] = await prisma.field.upsert({
+      where: { id: `field-demo-${f.name.toLowerCase().replaceAll(" ", "-")}` },
+      update: { isActive: f.isActive, pricePerHour: f.pricePerHour, surfaceType: f.surfaceType },
+      create: { ...f, id: `field-demo-${f.name.toLowerCase().replaceAll(" ", "-")}`, venueId: venue.id, capacity: 10, facilities: "Toilet, Parkir, Mushola", openingTime: f.name === "Lapangan C" ? "09:00" : "08:00", closingTime: f.name === "Lapangan C" ? "22:00" : "23:00" },
+    });
+  }
 
   // Booking + pembayaran
   for (const b of bookingsData) {
@@ -122,8 +129,10 @@ async function main() {
     const dibatalkan = b.status === "CANCELLED";
     const sudahDiperiksa = ["PAID", "REJECTED"].includes(b.paymentStatus);
 
-    await prisma.booking.create({
-      data: {
+    await prisma.booking.upsert({
+      where: { id: b.id },
+      update: {},
+      create: {
         id: b.id,
         userId: users[b.email].id,
         fieldId: fieldByName[b.field].id,
@@ -140,6 +149,7 @@ async function main() {
             id: b.paymentId,
             amount: b.amount,
             method: b.method,
+            proofUrl: `https://example.com/demo-proof/${b.paymentId}.jpg`,
             status: b.paymentStatus,
             uploadedAt: new Date(),
             verifiedById: sudahDiperiksa ? admin.id : null,

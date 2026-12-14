@@ -14,7 +14,7 @@ import {
 import { formatRupiah } from "../../data/mockData";
 import StatusBadge from "../../components/ui/StatusBadge";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
 
 function getAdminToken() {
   const account = JSON.parse(
@@ -423,7 +423,7 @@ export default function Fields({ fields = [], setFields }) {
         setLoading(true);
         setErrorMessage("");
 
-        const data = await adminRequest("/api/fields/admin");
+        const data = await adminRequest("/fields/admin");
 
         if (!cancelled) {
           setFields(data.map(mapField));
@@ -527,7 +527,7 @@ export default function Fields({ fields = [], setFields }) {
       });
     }
 
-    const data = await adminRequest("/api/fields/admin");
+    const data = await adminRequest("/fields/admin");
     setFields(data.map(mapField));
     closeModal();
   } catch (error) {
@@ -549,7 +549,7 @@ export default function Fields({ fields = [], setFields }) {
       method: "DELETE",
     });
 
-    const data = await adminRequest("/api/fields/admin");
+    const data = await adminRequest("/fields/admin");
     setFields(data.map(mapField));
   } catch (error) {
     setErrorMessage(error.message);
@@ -567,7 +567,7 @@ export default function Fields({ fields = [], setFields }) {
       }),
     });
 
-    const data = await adminRequest("/api/fields/admin");
+    const data = await adminRequest("/fields/admin");
     setFields(data.map(mapField));
   } catch (error) {
     setErrorMessage(error.message);

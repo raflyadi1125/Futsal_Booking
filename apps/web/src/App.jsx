@@ -8,11 +8,8 @@ import {
   useSearchParams,
 } from "react-router-dom";
 
-import {
-  initialFields,
-  recentBookings,
-  initialPayments,
-} from "./data/mockData";
+import { apiFetch } from "./utils/auth";
+import { mapField, mapBooking, mapPayment } from "./utils/apiData";
 
 import PublicLayout from "./components/layout/PublicLayout";
 
@@ -191,9 +188,20 @@ export default function App() {
     readSession("futsal_admin")
   );
 
-  const [fields, setFields] = useState(initialFields);
-  const [bookings, setBookings] = useState(recentBookings);
-  const [payments, setPayments] = useState(initialPayments);
+  const [fields, setFields] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [payments, setPayments] = useState([]);
+
+  useEffect(() => {
+    apiFetch("/fields").then((rows) => setFields(rows.map(mapField))).catch(console.error);
+  }, []);
+  useEffect(() => {
+    const account = user || admin;
+    if (!account?.token) { setBookings([]); setPayments([]); return; }
+    Promise.all([apiFetch("/bookings", { token: account.token }), apiFetch("/payments", { token: account.token })])
+      .then(([b, p]) => { setBookings(b.map(mapBooking)); setPayments(p.map(mapPayment)); })
+      .catch(console.error);
+  }, [user, admin]);
 
   // Sesi login tetap tersimpan saat halaman di-refresh
   useEffect(() => {
@@ -274,6 +282,7 @@ export default function App() {
             <RequireUser user={user}>
               <UserBooking
                 user={user}
+                fields={fields}
                 bookings={bookings}
                 setBookings={setBookings}
               />
@@ -353,7 +362,7 @@ export default function App() {
       >
         <Route
           index
-          element={<Dashboard fields={fields} />}
+          element={<Dashboard fields={fields} bookings={bookings} />}
         />
 
         <Route

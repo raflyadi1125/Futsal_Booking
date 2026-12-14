@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { initialFields } from "../data/mockData";
+import { apiFetch } from "../utils/auth";
+import { mapField } from "../utils/apiData";
 import Icon from "./ui/Icon";
 import SearchField, { FIELD_CLASS } from "./SearchField";
 import SelectInput from "./SelectInput";
@@ -39,12 +40,10 @@ const buildTimeSlots = (openHour, closeHour) => {
 export default function SearchForm() {
   const navigate = useNavigate();
   const [values, setValues] = useState(INITIAL_VALUES);
-
-  // Hanya lapangan yang aktif
-  const availableFields = useMemo(
-    () => initialFields.filter((field) => field.status === "Aktif"),
-    []
-  );
+  const [availableFields, setAvailableFields] = useState([]);
+  useEffect(() => {
+    apiFetch("/fields").then((data) => setAvailableFields(data.map(mapField).filter((field) => field.status === "Aktif"))).catch(console.error);
+  }, []);
 
   const fieldOptions = useMemo(
     () => availableFields.map((field) => field.name),

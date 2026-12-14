@@ -14,11 +14,10 @@ import StatusBadge from "../../components/ui/StatusBadge";
 import {
   stats,
   weeklyBookings,
-  recentBookings,
   formatRupiah,
 } from "../../data/mockData";
 
-export default function Dashboard({ fields = [] }) {
+export default function Dashboard({ fields = [], bookings = [] }) {
   const dashboardStats = stats.map((stat) =>
     stat.title === "Lapangan Aktif"
       ? {
@@ -208,7 +207,7 @@ export default function Dashboard({ fields = [] }) {
             </thead>
 
             <tbody className="divide-y divide-slate-800/80">
-              {recentBookings.map((booking) => (
+              {bookings.slice(0, 5).map((booking) => (
                 <tr
                   key={booking.id}
                   className="transition-colors hover:bg-slate-800/30"

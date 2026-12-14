@@ -29,3 +29,17 @@ export async function apiFetch(path, { method = "GET", body, token } = {}) {
   }
   return data;
 }
+
+export async function apiUpload(path, { file, fields = {}, token } = {}) {
+  const form = new FormData();
+  form.append("proof", file);
+  for (const [key, value] of Object.entries(fields)) form.append(key, value);
+  const res = await fetch(`${API_URL}${path}`, {
+    method: "PATCH",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: form,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(data.message || "Unggah bukti pembayaran gagal.", res.status);
+  return data;
+}

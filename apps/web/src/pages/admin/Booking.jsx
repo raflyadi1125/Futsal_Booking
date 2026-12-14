@@ -13,6 +13,7 @@ import {
 
 import { formatRupiah, recentBookings } from "../../data/mockData";
 import StatusBadge from "../../components/ui/StatusBadge";
+import { apiFetch } from "../../utils/auth";
 
 const statusOptions = [
   "Semua",
@@ -54,7 +55,7 @@ export default function Booking({ bookings = recentBookings, setBookings }) {
     });
   }, [bookings, search, statusFilter]);
 
-  function updateStatus(booking, nextStatus) {
+  async function updateStatus(booking, nextStatus) {
     if (typeof setBookings !== "function") return;
 
     if (nextStatus === "Dibatalkan") {
@@ -65,13 +66,11 @@ export default function Booking({ bookings = recentBookings, setBookings }) {
       if (!confirmed) return;
     }
 
-    setBookings((previous) =>
-      previous.map((item) =>
-        item.id === booking.id
-          ? { ...item, status: nextStatus }
-          : item,
-      ),
-    );
+    try {
+      const statusMap = { "Dikonfirmasi": "CONFIRMED", "Dibatalkan": "CANCELLED", "Selesai": "COMPLETED" };
+      await apiFetch(`/bookings/${booking.id}/status`, { method: "PATCH", token: JSON.parse(sessionStorage.getItem("futsal_admin") || "null")?.token, body: { status: statusMap[nextStatus] } });
+      setBookings((previous) => previous.map((item) => item.id === booking.id ? { ...item, status: nextStatus } : item));
+    } catch (error) { window.alert(error.message); }
   }
 
   const summaryCards = [

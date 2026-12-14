@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { formatRupiah } from "../../data/mockData";
+import { apiUpload } from "../../utils/auth";
+import { mapPayment } from "../../utils/apiData";
 
 const methods = ["QRIS", "Transfer Bank", "E-Wallet"];
 
@@ -54,7 +56,7 @@ export default function UserPayment({
     );
   }
 
-  if (existingPayment || booking.status === "Dibatalkan") {
+  if ((existingPayment && existingPayment.status !== "Belum dibayar") || booking.status === "Dibatalkan") {
     return (
       <section className="mx-auto max-w-xl px-4 py-10 sm:px-6">
         <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
@@ -119,30 +121,26 @@ export default function UserPayment({
     );
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     if (typeof setPayments !== "function") {
       return;
     }
 
-    if (!method) {
-      setError("Silakan pilih metode pembayaran.");
+    if (!proofName) {
+      setError("Pilih berkas bukti pembayaran terlebih dahulu.");
       return;
     }
-
-    const newPayment = {
-      id: `PAY-${String(Date.now()).slice(-6)}`,
-      bookingId: booking.id,
-      customer: booking.customer,
-      field: booking.field,
-      date: booking.date,
-      method,
-      amount: booking.amount,
-      status: "Menunggu Verifikasi",
-    };
-
-    setPayments((previous) => [newPayment, ...previous]);
+    try {
+      const payment = existingPayment
+        ? await apiUpload(`/payments/${existingPayment.id}/proof`, { token: user.token, file: proofName, fields: { method } })
+        : null;
+      if (!payment) throw new Error("Data pembayaran belum tersedia. Muat ulang halaman booking.");
+      const mapped = mapPayment({ ...payment, booking: { ...booking, field: { name: booking.field }, user: { name: booking.customer } } });
+      setPayments((previous) => previous.map((item) => item.id === mapped.id ? mapped : item));
+      setError("Bukti pembayaran berhasil dikirim untuk diverifikasi.");
+    } catch (err) { setError(err.message || "Gagal mengirim bukti pembayaran."); }
   }
 
   return (
@@ -205,22 +203,20 @@ export default function UserPayment({
               htmlFor="proof"
               className="mb-2 block text-sm font-semibold"
             >
-              Bukti transfer (opsional)
+              Bukti transfer (wajib, JPG/PNG/WebP maks. 5 MB)
             </label>
 
             <input
               id="proof"
               type="file"
-              accept="image/*"
-              onChange={(event) =>
-                setProofName(event.target.files?.[0]?.name ?? "")
-              }
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => setProofName(event.target.files?.[0] || null)}
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-emerald-700"
             />
 
             {proofName && (
               <p className="mt-2 text-xs text-slate-500">
-                File terpilih: {proofName}
+                File terpilih: {proofName.name}
               </p>
             )}
           </div>

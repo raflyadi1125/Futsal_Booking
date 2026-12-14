@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { initialFields, formatRupiah } from "../../data/mockData";
+import { formatRupiah } from "../../data/mockData";
+import { apiFetch } from "../../utils/auth";
+import { mapBooking } from "../../utils/apiData";
 import useInView from "../../hooks/useInView";
 
 function ClockIcon({ className }) {
@@ -41,14 +43,13 @@ function ArrowIcon({ className }) {
 const inputClass =
   "w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200";
 
-export default function Booking({ user, bookings, setBookings }) {
+export default function Booking({ user, fields = [], bookings, setBookings }) {
   const [searchParams] = useSearchParams();
   const [headerRef, headerVisible] = useInView({ threshold: 0.2 });
   const [cardRef, cardVisible] = useInView({ threshold: 0.05 });
 
-  const activeFields = initialFields.filter(
-    (field) => field.status === "Aktif",
-  );
+  const activeFields = fields.filter(
+    (field) => field.status === "Aktif");
 
   const requestedId = searchParams.get("fieldId");
   const selectedField =
@@ -69,7 +70,7 @@ export default function Booking({ user, bookings, setBookings }) {
 
   const price = field ? field.price * Number(duration) : 0;
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setMessage("");
     setCreatedBookingId("");
@@ -103,20 +104,13 @@ export default function Booking({ user, bookings, setBookings }) {
       return;
     }
 
-    const newBooking = {
-      id: `FB-${String(Date.now()).slice(-6)}`,
-      userId: user.id,
-      customer: user.name,
-      field: field.name,
-      date,
-      time: `${startTime}–${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`,
-      amount: price,
-      status: "Menunggu",
-    };
-
-    setBookings([newBooking, ...bookings]);
-    setCreatedBookingId(newBooking.id);
-    setMessage("Pengajuan booking berhasil dibuat.");
+    try {
+      const created = await apiFetch("/bookings", { method: "POST", token: user.token, body: { fieldId, date, startTime, durationHours: Number(duration) } });
+      const mapped = mapBooking(created);
+      setBookings([mapped, ...bookings]);
+      setCreatedBookingId(mapped.id);
+      setMessage("Pengajuan booking berhasil dibuat.");
+    } catch (error) { setMessage(error.message || "Booking gagal dibuat."); }
   }
 
   const isSuccess = message.startsWith("Pengajuan");
