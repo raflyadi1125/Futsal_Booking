@@ -1,5 +1,4 @@
-
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Search,
   CalendarDays,
@@ -11,9 +10,9 @@ import {
   Ban,
 } from "lucide-react";
 
-import { formatRupiah, recentBookings } from "../../data/mockData";
+import { formatRupiah } from "../../data/mockData";
 import StatusBadge from "../../components/ui/StatusBadge";
-import { apiFetch } from "../../utils/auth";
+import { getBookings, setBookingStatus } from "../../utils/bookingApi";
 
 const statusOptions = [
   "Semua",
@@ -23,9 +22,16 @@ const statusOptions = [
   "Dibatalkan",
 ];
 
-export default function Booking({ bookings = recentBookings, setBookings }) {
+export default function Booking() {
+  const [bookings, setBookings] = useState([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("Semua");
+
+  useEffect(() => {
+    getBookings()
+      .then(setBookings)
+      .catch((error) => window.alert(error.message));
+  }, []);
 
   const waitingCount = bookings.filter(
     (booking) => booking.status === "Menunggu",
@@ -56,8 +62,6 @@ export default function Booking({ bookings = recentBookings, setBookings }) {
   }, [bookings, search, statusFilter]);
 
   async function updateStatus(booking, nextStatus) {
-    if (typeof setBookings !== "function") return;
-
     if (nextStatus === "Dibatalkan") {
       const confirmed = window.confirm(
         `Yakin ingin membatalkan booking ${booking.id} milik ${booking.customer}?`,
@@ -67,10 +71,15 @@ export default function Booking({ bookings = recentBookings, setBookings }) {
     }
 
     try {
-      const statusMap = { "Dikonfirmasi": "CONFIRMED", "Dibatalkan": "CANCELLED", "Selesai": "COMPLETED" };
-      await apiFetch(`/bookings/${booking.id}/status`, { method: "PATCH", token: JSON.parse(sessionStorage.getItem("futsal_admin") || "null")?.token, body: { status: statusMap[nextStatus] } });
-      setBookings((previous) => previous.map((item) => item.id === booking.id ? { ...item, status: nextStatus } : item));
-    } catch (error) { window.alert(error.message); }
+      await setBookingStatus(booking.id, nextStatus);
+      setBookings((previous) =>
+        previous.map((item) =>
+          item.id === booking.id ? { ...item, status: nextStatus } : item,
+        ),
+      );
+    } catch (error) {
+      window.alert(error.message);
+    }
   }
 
   const summaryCards = [
