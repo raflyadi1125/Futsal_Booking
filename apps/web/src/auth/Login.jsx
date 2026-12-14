@@ -20,6 +20,7 @@ import GoogleIcon from "../components/GoogleIcon";
 import CornerAccents from "../components/CornerAccents";
 
 import { API_URL, NEXT_KEY, apiFetch } from "../utils/auth";
+import { canUseMockAuth, isMockForced, mockLogin } from "./mockauth";
 
 // Props dari App.jsx:
 //   onLogin(account)  -> menyimpan sesi sesuai role (handleLogin di App.jsx)
@@ -37,10 +38,12 @@ export default function Login({ onLogin, defaultRole }) {
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setNotice("");
 
     if (!identifier.trim() || !password) {
       setError("Email/nomor HP dan password wajib diisi.");
@@ -49,13 +52,29 @@ export default function Login({ onLogin, defaultRole }) {
 
     try {
       setLoading(true);
-      // Sesuaikan endpoint & bentuk response dengan backend kamu.
-      const data = await apiFetch("/auth/login", {
-        method: "POST",
-        // Backend memakai field `email`. Login dengan nomor HP belum didukung
-        // karena kolom phone di database tidak unik.
-        body: { email: identifier.trim(), password },
-      });
+      const demoNotice =
+        "Mode demo: server belum terhubung, memakai akun contoh (mis. andi@futsal.test / user123 atau admin@futsal.test / admin123).";
+
+      let data;
+      if (isMockForced()) {
+        // VITE_USE_MOCK_AUTH=true: langsung akun contoh, tanpa menghubungi server
+        setNotice(demoNotice);
+        data = mockLogin(identifier, password);
+      } else {
+        try {
+          data = await apiFetch("/auth/login", {
+            method: "POST",
+            // Backend memakai field `email`. Login dengan nomor HP belum didukung
+            // karena kolom phone di database tidak unik.
+            body: { email: identifier.trim(), password },
+          });
+        } catch (err) {
+          // Hanya saat dev: server mati / error 5xx (mis. database belum diisi)
+          if (!canUseMockAuth(err)) throw err;
+          setNotice(demoNotice);
+          data = mockLogin(identifier, password);
+        }
+      }
 
       // Backend: { accessToken, user: { id, name, email, role } }
       const token = data.accessToken ?? data.token;
@@ -68,9 +87,11 @@ export default function Login({ onLogin, defaultRole }) {
       onLogin({ ...data.user, token });
     } catch (err) {
       setError(
-        err.status === 401
-          ? "Email/nomor HP atau password salah."
-          : err.message || "Login gagal. Periksa kembali data Anda."
+        err instanceof TypeError
+          ? "Tidak dapat terhubung ke server. Coba lagi beberapa saat."
+          : err.status === 401
+            ? "Email atau password salah."
+            : err.message || "Login gagal. Periksa kembali data Anda."
       );
     } finally {
       setLoading(false);
@@ -78,6 +99,10 @@ export default function Login({ onLogin, defaultRole }) {
   };
 
   const handleGoogleLogin = () => {
+    if (isMockForced()) {
+      setError("Login Google butuh backend. Di mode demo gunakan akun contoh.");
+      return;
+    }
     // Simpan tujuan, karena halaman akan meninggalkan SPA ke Google.
     try {
       if (next) sessionStorage.setItem(NEXT_KEY, next);
@@ -181,6 +206,12 @@ export default function Login({ onLogin, defaultRole }) {
               {error && (
                 <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-300">
                   {error}
+                </p>
+              )}
+
+              {notice && (
+                <p className="rounded-lg border border-sky-400/40 bg-sky-400/10 px-4 py-2.5 text-sm text-sky-200">
+                  {notice}
                 </p>
               )}
 
