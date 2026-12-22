@@ -1,5 +1,7 @@
+﻿import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { POPULAR_FIELDS } from "../../data/homeData";
+import { apiFetch } from "../../utils/auth";
+import { mapField } from "../../utils/apiData";
 import Icon from "../ui/Icon";
 import FieldCard from "../FieldCard";
 import useInView from "../../hooks/useInView";
@@ -7,10 +9,16 @@ import useInView from "../../hooks/useInView";
 export default function PopularFields() {
   const [headerRef, headerVisible] = useInView({ threshold: 0.3 });
   const [gridRef, gridVisible] = useInView({ threshold: 0.1 });
+  const [fields, setFields] = useState([]);
+
+  useEffect(() => {
+    apiFetch("/fields")
+      .then((rows) => setFields(rows.map((row, i) => mapField(row, i)).slice(0, 4)))
+      .catch(console.error);
+  }, []);
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-slate-50 to-white">
-      {/* Dekorasi background */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-blue-100/60 blur-3xl"
@@ -21,13 +29,10 @@ export default function PopularFields() {
       />
 
       <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        {/* Header */}
         <div
           ref={headerRef}
           className={`flex flex-col gap-4 transition-all duration-700 ease-out sm:flex-row sm:items-end sm:justify-between motion-reduce:transform-none motion-reduce:transition-none ${
-            headerVisible
-              ? "translate-y-0 opacity-100"
-              : "translate-y-6 opacity-0"
+            headerVisible ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
           }`}
         >
           <div>
@@ -64,12 +69,11 @@ export default function PopularFields() {
           </Link>
         </div>
 
-        {/* Grid card dengan animasi bertahap */}
         <div
           ref={gridRef}
           className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4"
         >
-          {POPULAR_FIELDS.map((field, index) => (
+          {fields.map((field, index) => (
             <div
               key={field.id}
               style={{ transitionDelay: gridVisible ? `${index * 120}ms` : "0ms" }}

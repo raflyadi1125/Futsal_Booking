@@ -84,6 +84,7 @@ model Field {
   facilities   String   @default("")
   openingTime  String   @default("08:00")
   closingTime  String   @default("23:00")
+  rating       Float    @default(0)
 
   imageUrl     String?
   isActive     Boolean  @default(true)
